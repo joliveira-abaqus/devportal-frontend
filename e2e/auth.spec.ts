@@ -22,7 +22,7 @@ test.describe('Autenticação', () => {
     await page.getByRole('button', { name: 'Entrar' }).click();
 
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByText('Minhas Solicitações')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minhas Solicitações' })).toBeVisible();
   });
 
   test('deve exibir erro com credenciais inválidas', async ({ page }) => {
@@ -50,7 +50,7 @@ test.describe('Autenticação', () => {
 
   test('deve exibir a página de registro', async ({ page }) => {
     await page.goto('/register');
-    await expect(page.getByText('Criar Conta')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Criar Conta' })).toBeVisible();
     await expect(page.getByLabel('Nome')).toBeVisible();
     await expect(page.getByLabel('Email')).toBeVisible();
   });

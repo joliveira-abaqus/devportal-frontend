@@ -26,7 +26,8 @@ jobs:
       - run: npm run build
 
   e2e:
-    runs-on: ubuntu-latest
+    # Playwright ainda não suporta chromium no ubuntu-26.04 (atual ubuntu-latest)
+    runs-on: ubuntu-24.04
     needs: lint-test-build
     services:
       postgres:

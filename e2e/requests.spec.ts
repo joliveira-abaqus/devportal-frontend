@@ -14,8 +14,8 @@ test.describe('Solicitações', () => {
   });
 
   test('deve exibir a lista de solicitações no dashboard', async ({ page }) => {
-    await expect(page.getByText('Minhas Solicitações')).toBeVisible();
-    await expect(page.getByText('Nova Solicitação')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minhas Solicitações' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Nova Solicitação' }).first()).toBeVisible();
   });
 
   test('deve navegar para o formulário de nova solicitação', async ({ page }) => {
@@ -54,7 +54,9 @@ test.describe('Solicitações', () => {
   });
 
   test('deve exibir filtros de status e tipo', async ({ page }) => {
-    await expect(page.getByText('Todos os status')).toBeVisible();
-    await expect(page.getByText('Todos os tipos')).toBeVisible();
+    await expect(page.getByLabel('Filtrar por status')).toBeVisible();
+    await expect(page.getByLabel('Filtrar por tipo')).toBeVisible();
+    await expect(page.getByLabel('Filtrar por status').locator('option', { hasText: 'Todos os status' })).toHaveCount(1);
+    await expect(page.getByLabel('Filtrar por tipo').locator('option', { hasText: 'Todos os tipos' })).toHaveCount(1);
   });
 });

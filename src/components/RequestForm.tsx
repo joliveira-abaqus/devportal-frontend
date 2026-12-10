@@ -7,13 +7,16 @@ import { z } from 'zod';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
+import AssigneeSelect from '@/components/AssigneeSelect';
 import apiClient from '@/lib/api-client';
+import { useUsers } from '@/hooks/useUsers';
 import { useState } from 'react';
 
 const requestSchema = z.object({
   title: z.string().min(3, 'Título deve ter pelo menos 3 caracteres'),
   description: z.string().min(10, 'Descrição deve ter pelo menos 10 caracteres'),
   type: z.enum(['bug_fix', 'feature', 'migration']),
+  assigneeId: z.string().optional(),
 });
 
 type RequestFormData = z.infer<typeof requestSchema>;
@@ -22,6 +25,7 @@ export default function RequestForm() {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const { users, isLoading: isLoadingUsers, error: usersError } = useUsers();
 
   const {
     register,
@@ -31,6 +35,7 @@ export default function RequestForm() {
     resolver: zodResolver(requestSchema),
     defaultValues: {
       type: 'feature',
+      assigneeId: '',
     },
   });
 
@@ -43,6 +48,7 @@ export default function RequestForm() {
         title: data.title,
         description: data.description,
         type: data.type,
+        ...(data.assigneeId ? { assigneeId: data.assigneeId } : {}),
       });
 
       const created = response.data.data ?? response.data;
@@ -96,6 +102,15 @@ export default function RequestForm() {
         ]}
         error={errors.type?.message}
         {...register('type')}
+      />
+
+      <AssigneeSelect
+        id="assigneeId"
+        users={users}
+        isLoading={isLoadingUsers}
+        emptyLabel="Não delegar agora"
+        error={usersError ?? undefined}
+        {...register('assigneeId')}
       />
 
       <div className="flex justify-end gap-3">

@@ -7,6 +7,11 @@ import type { Request, RequestStatus, RequestType } from '@/types';
 interface UseRequestsOptions {
   status?: RequestStatus;
   type?: RequestType;
+  /** `me` filtra solicitações delegadas ao usuário autenticado */
+  assignee?: 'me' | string;
+  /** `me` filtra solicitações criadas pelo usuário autenticado */
+  author?: 'me' | string;
+  limit?: number;
 }
 
 interface UseRequestsReturn {
@@ -29,6 +34,9 @@ export function useRequests(options: UseRequestsOptions = {}): UseRequestsReturn
       const params = new URLSearchParams();
       if (options.status) params.append('status', options.status);
       if (options.type) params.append('type', options.type);
+      if (options.assignee) params.append('assignee', options.assignee);
+      if (options.author) params.append('author', options.author);
+      if (options.limit) params.append('limit', String(options.limit));
 
       const response = await apiClient.get(`/requests?${params.toString()}`);
       const body = response.data;
@@ -39,7 +47,7 @@ export function useRequests(options: UseRequestsOptions = {}): UseRequestsReturn
     } finally {
       setIsLoading(false);
     }
-  }, [options.status, options.type]);
+  }, [options.status, options.type, options.assignee, options.author, options.limit]);
 
   useEffect(() => {
     fetchRequests();
