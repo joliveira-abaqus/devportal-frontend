@@ -10,6 +10,8 @@ import { z } from 'zod';
 import { FileText } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import { isApiError, login } from '@/lib/api-client';
+import { ERROR_CODES } from '@/types';
 
 const loginSchema = z.object({
   email: z.string().email('Email inválido'),
@@ -34,24 +36,13 @@ function LoginForm() {
     resolver: zodResolver(loginSchema),
   });
 
-  const onSubmit = async (data: LoginFormData) => {
+  const onSubmit = async (data: LoginFormData): Promise<void> => {
     setIsLoading(true);
     setError(null);
 
     try {
-      // Chama a API diretamente para definir o cookie "token" no navegador
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-      const apiRes = await fetch(`${apiUrl}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email: data.email, password: data.password }),
-      });
-
-      if (!apiRes.ok) {
-        setError('Email ou senha inválidos');
-        return;
-      }
+      // Autentica na API pelo cliente HTTP único para definir o cookie httpOnly "token" no navegador
+      await login({ email: data.email, password: data.password });
 
       // Cria a sessão NextAuth para o middleware funcionar
       const result = await signIn('credentials', {
@@ -66,8 +57,15 @@ function LoginForm() {
         router.push(callbackUrl);
         router.refresh();
       }
-    } catch {
-      setError('Erro ao fazer login. Tente novamente.');
+    } catch (err: unknown) {
+      if (
+        isApiError(err) &&
+        (err.status === 401 || err.code === ERROR_CODES.INVALID_CREDENTIALS)
+      ) {
+        setError('Email ou senha inválidos');
+      } else {
+        setError('Erro ao fazer login. Tente novamente.');
+      }
     } finally {
       setIsLoading(false);
     }

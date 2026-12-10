@@ -1,5 +1,31 @@
-import type { NextAuthOptions } from 'next-auth';
+import type { NextAuthOptions, User as NextAuthUser } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
+import { getServerApiBaseUrl } from '@/lib/api-client';
+import type { PublicUser } from '@/types';
+
+const SESSION_MAX_AGE_SECONDS = 24 * 60 * 60; // 24 horas (alinhado ao cookie da API)
+
+function isPublicUser(value: unknown): value is PublicUser {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.id === 'string' &&
+    record.id.length > 0 &&
+    typeof record.email === 'string' &&
+    typeof record.name === 'string'
+  );
+}
+
+function extractPublicUser(body: unknown): PublicUser | null {
+  if (typeof body === 'object' && body !== null && 'data' in body) {
+    const inner = (body as { data: unknown }).data;
+    return isPublicUser(inner) ? inner : null;
+  }
+  return isPublicUser(body) ? body : null;
+}
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -9,13 +35,13 @@ export const authOptions: NextAuthOptions = {
         email: { label: 'Email', type: 'email' },
         password: { label: 'Senha', type: 'password' },
       },
-      async authorize(credentials) {
+      async authorize(credentials): Promise<NextAuthUser | null> {
         if (!credentials?.email || !credentials?.password) {
           return null;
         }
 
         try {
-          const backendUrl = process.env.BACKEND_URL || 'http://localhost:3001';
+          const backendUrl = getServerApiBaseUrl();
           const res = await fetch(`${backendUrl}/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -29,15 +55,19 @@ export const authOptions: NextAuthOptions = {
             return null;
           }
 
-          const body = await res.json();
-          const user = body.data ?? body;
+          const body: unknown = await res.json();
+          const user = extractPublicUser(body);
+          if (!user) {
+            return null;
+          }
 
           return {
             id: user.id,
             email: user.email,
             name: user.name,
           };
-        } catch {
+        } catch (error: unknown) {
+          console.error('Erro ao autenticar via NextAuth CredentialsProvider:', error);
           return null;
         }
       },
@@ -45,7 +75,7 @@ export const authOptions: NextAuthOptions = {
   ],
   session: {
     strategy: 'jwt',
-    maxAge: 24 * 60 * 60, // 24 horas
+    maxAge: SESSION_MAX_AGE_SECONDS,
   },
   pages: {
     signIn: '/login',
@@ -61,9 +91,15 @@ export const authOptions: NextAuthOptions = {
     },
     async session({ session, token }) {
       if (session.user) {
-        session.user.id = token.id as string;
-        session.user.name = token.name as string;
-        session.user.email = token.email as string;
+        if (typeof token.id === 'string') {
+          session.user.id = token.id;
+        }
+        if (typeof token.name === 'string') {
+          session.user.name = token.name;
+        }
+        if (typeof token.email === 'string') {
+          session.user.email = token.email;
+        }
       }
       return session;
     },

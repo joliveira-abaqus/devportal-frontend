@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { fetchUsers } from '@/lib/api-client';
+import { fetchUsers, getApiErrorMessage } from '@/lib/api-client';
 import type { UserSummary } from '@/types';
 
 interface UseUsersReturn {
@@ -16,14 +16,14 @@ export function useUsers(): UseUsersReturn {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadUsers = useCallback(async () => {
+  const loadUsers = useCallback(async (): Promise<void> => {
     setIsLoading(true);
     setError(null);
 
     try {
       setUsers(await fetchUsers());
-    } catch (err) {
-      setError('Erro ao carregar usuários');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Erro ao carregar usuários'));
       console.error('Erro ao buscar usuários:', err);
     } finally {
       setIsLoading(false);

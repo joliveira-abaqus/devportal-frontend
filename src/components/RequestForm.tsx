@@ -8,7 +8,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import AssigneeSelect from '@/components/AssigneeSelect';
-import apiClient from '@/lib/api-client';
+import { createRequest, getApiErrorMessage } from '@/lib/api-client';
 import { useUsers } from '@/hooks/useUsers';
 import { useState } from 'react';
 
@@ -39,22 +39,21 @@ export default function RequestForm() {
     },
   });
 
-  const onSubmit = async (data: RequestFormData) => {
+  const onSubmit = async (data: RequestFormData): Promise<void> => {
     setIsSubmitting(true);
     setSubmitError(null);
 
     try {
-      const response = await apiClient.post('/requests', {
+      const created = await createRequest({
         title: data.title,
         description: data.description,
         type: data.type,
         ...(data.assigneeId ? { assigneeId: data.assigneeId } : {}),
       });
 
-      const created = response.data.data ?? response.data;
       router.push(`/requests/${created.id}`);
-    } catch {
-      setSubmitError('Erro ao criar solicitação. Tente novamente.');
+    } catch (err: unknown) {
+      setSubmitError(getApiErrorMessage(err, 'Erro ao criar solicitação. Tente novamente.'));
     } finally {
       setIsSubmitting(false);
     }

@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { FileText } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import apiClient from '@/lib/api-client';
+import { getApiErrorMessage, register as registerUser } from '@/lib/api-client';
 
 const registerSchema = z
   .object({
@@ -38,20 +38,20 @@ export default function RegisterPage() {
     resolver: zodResolver(registerSchema),
   });
 
-  const onSubmit = async (data: RegisterFormData) => {
+  const onSubmit = async (data: RegisterFormData): Promise<void> => {
     setIsLoading(true);
     setError(null);
 
     try {
-      await apiClient.post('/auth/register', {
+      await registerUser({
         name: data.name,
         email: data.email,
         password: data.password,
       });
 
       router.push('/login?registered=true');
-    } catch {
-      setError('Erro ao criar conta. Tente novamente.');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Erro ao criar conta. Tente novamente.'));
     } finally {
       setIsLoading(false);
     }
