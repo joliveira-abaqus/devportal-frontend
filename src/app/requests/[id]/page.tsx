@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { isAxiosError } from 'axios';
 import { ArrowLeft, Download, ExternalLink } from 'lucide-react';
 import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
@@ -16,7 +15,7 @@ import UserAvatar from '@/components/UserAvatar';
 import AssigneeSelect from '@/components/AssigneeSelect';
 import { useRequest } from '@/hooks/useRequest';
 import { useUsers } from '@/hooks/useUsers';
-import { assignRequest } from '@/lib/api-client';
+import { assignRequest, getApiErrorMessage } from '@/lib/api-client';
 import { formatDate, requestTypeLabels } from '@/lib/utils';
 
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
@@ -61,9 +60,8 @@ export default function RequestDetailPage() {
         updated.assignee ? `Solicitação delegada para ${updated.assignee.name}.` : 'Delegação removida.',
       );
       await refetch();
-    } catch (err) {
-      const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined;
-      setAssignError(message || 'Erro ao delegar solicitação. Tente novamente.');
+    } catch (err: unknown) {
+      setAssignError(getApiErrorMessage(err, 'Erro ao delegar solicitação. Tente novamente.'));
       console.error('Erro ao delegar request:', err);
     } finally {
       setIsAssigning(false);
