@@ -1,24 +1,30 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import { PlusCircle } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import ErrorAlert from '@/components/ui/ErrorAlert';
+import LoadingState from '@/components/ui/LoadingState';
 import RequestTable from '@/components/RequestTable';
-import RequestFilters, { applyRequestFilters, type RequestFilterValues } from '@/components/RequestFilters';
+import RequestFilters from '@/components/RequestFilters';
+import { useRequestFilters } from '@/hooks/useRequestFilters';
 import { useRequests } from '@/hooks/useRequests';
 
-interface RequestListViewProps {
+export interface RequestListViewProps {
   title: string;
   description: string;
   scope: 'author' | 'assignee';
   emptyMessage: string;
 }
 
-export default function RequestListView({ title, description, scope, emptyMessage }: RequestListViewProps) {
-  const [filters, setFilters] = useState<RequestFilterValues>({ status: '', type: '' });
-  const { requests, isLoading, error } = useRequests({ [scope]: 'me', limit: 100 });
-  const filtered = applyRequestFilters(requests, filters);
+export default function RequestListView({
+  title,
+  description,
+  scope,
+  emptyMessage,
+}: RequestListViewProps): React.ReactElement {
+  const { requests, isLoading, error, refetch } = useRequests({ [scope]: 'me', limit: 100 });
+  const { filters, setFilters, filteredRequests } = useRequestFilters(requests);
 
   return (
     <div className="space-y-4">
@@ -38,16 +44,16 @@ export default function RequestListView({ title, description, scope, emptyMessag
       <div className="flex items-center justify-between gap-4">
         <RequestFilters value={filters} onChange={setFilters} />
         <span className="text-xs text-gray-500 dark:text-gray-400">
-          {filtered.length} de {requests.length} solicitações
+          {filteredRequests.length} de {requests.length} solicitações
         </span>
       </div>
 
       {isLoading ? (
-        <div className="h-48 animate-pulse rounded-md bg-white dark:bg-gray-800" />
+        <LoadingState variant="table" label={`Carregando ${title.toLowerCase()}...`} />
       ) : error ? (
-        <div className="rounded-md bg-red-50 p-4 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-400">{error}</div>
+        <ErrorAlert message={error} onRetry={refetch} />
       ) : (
-        <RequestTable requests={filtered} emptyMessage={emptyMessage} ariaLabel={title} />
+        <RequestTable requests={filteredRequests} emptyMessage={emptyMessage} ariaLabel={title} />
       )}
     </div>
   );

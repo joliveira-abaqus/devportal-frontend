@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -9,64 +8,54 @@ import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
+import ErrorAlert from '@/components/ui/ErrorAlert';
+import LoadingState from '@/components/ui/LoadingState';
 import StatusBadge from '@/components/StatusBadge';
 import RequestTimeline from '@/components/RequestTimeline';
 import UserAvatar from '@/components/UserAvatar';
 import AssigneeSelect from '@/components/AssigneeSelect';
+import { useAssignRequest } from '@/hooks/useAssignRequest';
 import { useRequest } from '@/hooks/useRequest';
 import { useUsers } from '@/hooks/useUsers';
-import { assignRequest, getApiErrorMessage } from '@/lib/api-client';
 import { formatDate, requestTypeLabels } from '@/lib/utils';
 
-function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+interface DetailRowProps {
+  label: string;
+  children: React.ReactNode;
+}
+
+function DetailRow({ label, children }: DetailRowProps): React.ReactElement {
   return (
     <div className="flex items-center justify-between gap-3 py-2">
-      <dt className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{label}</dt>
+      <dt className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        {label}
+      </dt>
       <dd className="min-w-0 text-right text-sm text-gray-800 dark:text-gray-200">{children}</dd>
     </div>
   );
 }
 
-export default function RequestDetailPage() {
-  const params = useParams();
-  const id = params.id as string;
+export default function RequestDetailPage(): React.ReactElement {
+  const params = useParams<{ id: string }>();
+  const id = typeof params.id === 'string' ? params.id : '';
   const { data: session } = useSession();
   const { request, isLoading, error, refetch } = useRequest(id);
-  const { users, isLoading: isLoadingUsers } = useUsers();
+  const { users, isLoading: isLoadingUsers, error: usersError } = useUsers();
 
-  const [selectedAssignee, setSelectedAssignee] = useState('');
-  const [isAssigning, setIsAssigning] = useState(false);
-  const [assignError, setAssignError] = useState<string | null>(null);
-  const [assignSuccess, setAssignSuccess] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSelectedAssignee(request?.assigneeId ?? '');
-  }, [request?.assigneeId]);
-
-  const currentUserId = session?.user?.id;
-  const canDelegate =
-    !!request && !!currentUserId && (request.authorId === currentUserId || request.assigneeId === currentUserId);
-  const hasChanges = !!request && selectedAssignee !== (request.assigneeId ?? '');
-
-  const handleAssign = async () => {
-    if (!request) return;
-    setIsAssigning(true);
-    setAssignError(null);
-    setAssignSuccess(null);
-
-    try {
-      const updated = await assignRequest(request.id, selectedAssignee || null);
-      setAssignSuccess(
-        updated.assignee ? `Solicitação delegada para ${updated.assignee.name}.` : 'Delegação removida.',
-      );
-      await refetch();
-    } catch (err: unknown) {
-      setAssignError(getApiErrorMessage(err, 'Erro ao delegar solicitação. Tente novamente.'));
-      console.error('Erro ao delegar request:', err);
-    } finally {
-      setIsAssigning(false);
-    }
-  };
+  const {
+    selectedAssignee,
+    setSelectedAssignee,
+    canDelegate,
+    hasChanges,
+    isAssigning,
+    error: assignError,
+    successMessage: assignSuccess,
+    assign,
+  } = useAssignRequest({
+    request,
+    currentUserId: session?.user?.id,
+    onAssigned: refetch,
+  });
 
   return (
     <div className="flex h-screen">
@@ -84,24 +73,28 @@ export default function RequestDetailPage() {
             </Link>
 
             {isLoading && !request ? (
-              <div className="grid gap-6 lg:grid-cols-3">
-                <div className="h-64 animate-pulse rounded-md bg-white shadow-sm dark:bg-gray-800 lg:col-span-2" />
-                <div className="h-64 animate-pulse rounded-md bg-white shadow-sm dark:bg-gray-800" />
-              </div>
+              <LoadingState variant="detail" label="Carregando detalhes da solicitação..." />
             ) : error ? (
-              <div className="rounded-lg bg-red-50 p-6 text-center dark:bg-red-900/30">
-                <p className="text-red-700 dark:text-red-400">{error}</p>
-              </div>
+              <ErrorAlert
+                variant="card"
+                title="Não foi possível carregar a solicitação"
+                message={error}
+                onRetry={refetch}
+              />
             ) : request ? (
               <div className="grid gap-6 lg:grid-cols-3">
                 <div className="space-y-6 lg:col-span-2">
                   <Card className="p-5">
-                    <p className="font-mono text-xs text-gray-400">#{request.id.slice(-6).toUpperCase()}</p>
-                    <h1 className="mt-1 text-xl font-semibold text-gray-900 dark:text-gray-100">{request.title}</h1>
+                    <p className="font-mono text-xs text-gray-400">
+                      #{request.id.slice(-6).toUpperCase()}
+                    </p>
+                    <h1 className="mt-1 text-xl font-semibold text-gray-900 dark:text-gray-100">
+                      {request.title}
+                    </h1>
                     <div className="mt-2 flex flex-wrap items-center gap-3">
                       <StatusBadge status={request.status} />
                       <span className="text-sm text-gray-500 dark:text-gray-400">
-                        {requestTypeLabels[request.type]}
+                        {requestTypeLabels[request.type] ?? request.type}
                       </span>
                     </div>
 
@@ -123,7 +116,7 @@ export default function RequestDetailPage() {
                           href={request.prUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-1 inline-flex items-center gap-1 text-sm text-brand-600 hover:underline"
+                          className="mt-1 inline-flex items-center gap-1 text-sm text-brand-600 hover:underline dark:text-brand-400"
                         >
                           <ExternalLink className="h-3 w-3" />
                           {request.prUrl}
@@ -139,7 +132,7 @@ export default function RequestDetailPage() {
                         <a
                           href={request.attachmentUrl}
                           download={request.attachmentName}
-                          className="mt-1 inline-flex items-center gap-1 text-sm text-brand-600 hover:underline"
+                          className="mt-1 inline-flex items-center gap-1 text-sm text-brand-600 hover:underline dark:text-brand-400"
                         >
                           <Download className="h-3 w-3" />
                           {request.attachmentName || 'Download'}
@@ -167,7 +160,12 @@ export default function RequestDetailPage() {
                       </DetailRow>
                       <DetailRow label="Solicitante">
                         {request.author ? (
-                          <UserAvatar name={request.author.name} id={request.author.id} size="xs" showName />
+                          <UserAvatar
+                            name={request.author.name}
+                            id={request.author.id}
+                            size="xs"
+                            showName
+                          />
                         ) : (
                           '—'
                         )}
@@ -175,7 +173,12 @@ export default function RequestDetailPage() {
                       <DetailRow label="Responsável">
                         <span data-testid="current-assignee">
                           {request.assignee ? (
-                            <UserAvatar name={request.assignee.name} id={request.assignee.id} size="xs" showName />
+                            <UserAvatar
+                              name={request.assignee.name}
+                              id={request.assignee.id}
+                              size="xs"
+                              showName
+                            />
                           ) : (
                             <span className="italic text-gray-400">Não delegada</span>
                           )}
@@ -196,16 +199,14 @@ export default function RequestDetailPage() {
                           id="assignee"
                           users={users}
                           isLoading={isLoadingUsers}
+                          error={usersError ?? undefined}
                           value={selectedAssignee}
-                          onChange={(e) => {
-                            setSelectedAssignee(e.target.value);
-                            setAssignSuccess(null);
-                          }}
+                          onChange={(e) => setSelectedAssignee(e.target.value)}
                         />
                         <Button
                           className="w-full"
                           size="sm"
-                          onClick={handleAssign}
+                          onClick={assign}
                           isLoading={isAssigning}
                           disabled={!hasChanges}
                         >

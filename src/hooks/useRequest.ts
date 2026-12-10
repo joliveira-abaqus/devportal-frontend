@@ -1,16 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { fetchRequestById, getApiErrorMessage } from '@/lib/api-client';
+import { api, getApiErrorMessage } from '@/lib/api-client';
 import type { RequestWithEventsDTO } from '@/types';
 
-interface UseRequestReturn {
+export interface UseRequestReturn {
   request: RequestWithEventsDTO | null;
   isLoading: boolean;
   error: string | null;
   refetch: () => Promise<void>;
 }
 
+/** Busca uma solicitação específica por ID com sua timeline de eventos */
 export function useRequest(id: string): UseRequestReturn {
   const [request, setRequest] = useState<RequestWithEventsDTO | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -23,7 +24,7 @@ export function useRequest(id: string): UseRequestReturn {
     setError(null);
 
     try {
-      const data = await fetchRequestById(id);
+      const data = await api.requests.getById(id);
       setRequest(data);
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, 'Erro ao carregar solicitação'));

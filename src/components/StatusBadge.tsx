@@ -1,12 +1,12 @@
-import Badge from '@/components/ui/Badge';
+import Badge, { type BadgeVariant } from '@/components/ui/Badge';
 import type { RequestStatus } from '@/types';
 import { requestStatusLabels } from '@/lib/utils';
 
-interface StatusBadgeProps {
+export interface StatusBadgeProps {
   status: RequestStatus;
 }
 
-const statusVariants: Record<RequestStatus, 'default' | 'success' | 'warning' | 'error' | 'info'> = {
+const statusVariants: Record<RequestStatus, BadgeVariant> = {
   pending: 'default',
   in_progress: 'info',
   review: 'warning',
@@ -14,6 +14,10 @@ const statusVariants: Record<RequestStatus, 'default' | 'success' | 'warning' | 
   failed: 'error',
 };
 
-export default function StatusBadge({ status }: StatusBadgeProps) {
-  return <Badge variant={statusVariants[status]}>{requestStatusLabels[status]}</Badge>;
+export default function StatusBadge({ status }: StatusBadgeProps): React.ReactElement {
+  return (
+    <Badge variant={statusVariants[status] ?? 'default'}>
+      {requestStatusLabels[status] ?? status}
+    </Badge>
+  );
 }

@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { Building2, Inbox, LayoutDashboard, PlusCircle, Send, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ThemeToggle from '@/components/ThemeToggle';
+import { useNavigation } from '@/hooks/useNavigation';
 
 interface NavItem {
   name: string;
@@ -28,8 +28,8 @@ const sections: { title: string; items: NavItem[] }[] = [
   },
 ];
 
-export default function Sidebar() {
-  const pathname = usePathname();
+export default function Sidebar(): React.ReactElement {
+  const { isRouteActive } = useNavigation();
 
   return (
     <aside className="flex h-full w-60 flex-shrink-0 flex-col border-r border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
@@ -39,8 +39,12 @@ export default function Sidebar() {
             <Building2 className="h-4 w-4" />
           </span>
           <span className="leading-tight">
-            <span className="block text-sm font-semibold text-gray-900 dark:text-gray-100">DevPortal</span>
-            <span className="block text-[11px] text-gray-500 dark:text-gray-400">Central de tickets</span>
+            <span className="block text-sm font-semibold text-gray-900 dark:text-gray-100">
+              DevPortal
+            </span>
+            <span className="block text-[11px] text-gray-500 dark:text-gray-400">
+              Central de tickets
+            </span>
           </span>
         </Link>
       </div>
@@ -53,9 +57,7 @@ export default function Sidebar() {
             </p>
             <ul className="space-y-0.5">
               {section.items.map((item) => {
-                const isActive = item.exact
-                  ? pathname === item.href
-                  : pathname === item.href || pathname.startsWith(item.href + '/');
+                const isActive = isRouteActive(item.href, item.exact);
                 return (
                   <li key={item.name}>
                     <Link

@@ -1,3 +1,5 @@
+'use client';
+
 import {
   CheckCircle,
   Clock,
@@ -8,20 +10,14 @@ import {
   UserPlus,
 } from 'lucide-react';
 import UserAvatar from '@/components/UserAvatar';
-import type {
-  AssignedPayload,
-  PrLinkedPayload,
-  RequestEvent,
-  RequestStatus,
-  StatusChangePayload,
-} from '@/types';
-import { formatDate, requestStatusLabels } from '@/lib/utils';
+import { describeRequestEvent, useRequestTimeline } from '@/hooks/useRequestTimeline';
+import type { RequestEventDTO, RequestEventType } from '@/types';
 
-interface RequestTimelineProps {
-  events?: RequestEvent[];
+export interface RequestTimelineProps {
+  events?: RequestEventDTO[];
 }
 
-const eventIcons: Record<string, React.ElementType> = {
+const eventIcons: Record<RequestEventType, React.ElementType> = {
   status_change: RefreshCw,
   assigned: UserPlus,
   comment: MessageSquare,
@@ -29,7 +25,7 @@ const eventIcons: Record<string, React.ElementType> = {
   file_attached: Paperclip,
 };
 
-const eventColors: Record<string, string> = {
+const eventColors: Record<RequestEventType, string> = {
   status_change: 'bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-400',
   assigned: 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-400',
   comment: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
@@ -37,38 +33,13 @@ const eventColors: Record<string, string> = {
   file_attached: 'bg-green-100 text-green-600 dark:bg-green-900/50 dark:text-green-400',
 };
 
-function statusLabel(status: RequestStatus | null): string {
-  return status ? requestStatusLabels[status] ?? status : '—';
-}
+/** Reexportação para compatibilidade com consumidores existentes */
+export const describeEvent = describeRequestEvent;
 
-/** Texto legível de um evento a partir de `eventType` + `payload` da API */
-export function describeEvent(event: RequestEvent): string {
-  switch (event.eventType) {
-    case 'status_change': {
-      const payload = event.payload as StatusChangePayload | null;
-      if (!payload?.from) return `Solicitação criada como ${statusLabel(payload?.to ?? 'pending')}`;
-      return `Status alterado de ${statusLabel(payload.from)} para ${statusLabel(payload.to)}`;
-    }
-    case 'assigned': {
-      const payload = event.payload as AssignedPayload | null;
-      const by = payload?.by?.name ?? 'Alguém';
-      if (!payload?.to) return `${by} removeu a delegação de ${payload?.from?.name ?? '—'}`;
-      if (!payload.from) return `${by} delegou para ${payload.to.name}`;
-      return `${by} redelegou de ${payload.from.name} para ${payload.to.name}`;
-    }
-    case 'pr_linked':
-      return 'Pull request vinculado';
-    case 'comment':
-      return 'Comentário adicionado';
-    case 'file_attached':
-      return 'Arquivo anexado';
-    default:
-      return 'Evento registrado';
-  }
-}
+export default function RequestTimeline({ events }: RequestTimelineProps): React.ReactElement {
+  const { items, isEmpty } = useRequestTimeline(events);
 
-export default function RequestTimeline({ events }: RequestTimelineProps) {
-  if (!events || events.length === 0) {
+  if (isEmpty) {
     return (
       <div className="flex items-center gap-2 py-8 text-sm text-gray-500 dark:text-gray-400">
         <Clock className="h-4 w-4" />
@@ -80,17 +51,13 @@ export default function RequestTimeline({ events }: RequestTimelineProps) {
   return (
     <div className="flow-root">
       <ul className="-mb-6" aria-label="Timeline da solicitação">
-        {events.map((event, idx) => {
-          const Icon = eventIcons[event.eventType] || CheckCircle;
-          const colorClass = eventColors[event.eventType] || 'bg-gray-100 text-gray-600';
-          const isLast = idx === events.length - 1;
-          const prUrl =
-            event.eventType === 'pr_linked' ? (event.payload as PrLinkedPayload | null)?.prUrl : undefined;
-          const assignedTo =
-            event.eventType === 'assigned' ? (event.payload as AssignedPayload | null)?.to : null;
+        {items.map((item, idx) => {
+          const Icon = eventIcons[item.eventType] || CheckCircle;
+          const colorClass = eventColors[item.eventType] || 'bg-gray-100 text-gray-600';
+          const isLast = idx === items.length - 1;
 
           return (
-            <li key={event.id} data-event-type={event.eventType}>
+            <li key={item.id} data-event-type={item.eventType}>
               <div className="relative pb-6">
                 {!isLast && (
                   <span
@@ -106,22 +73,22 @@ export default function RequestTimeline({ events }: RequestTimelineProps) {
                   </span>
                   <div className="flex min-w-0 flex-1 justify-between gap-4 pt-1">
                     <div className="min-w-0">
-                      <p className="text-sm text-gray-700 dark:text-gray-300">{describeEvent(event)}</p>
-                      {assignedTo && (
+                      <p className="text-sm text-gray-700 dark:text-gray-300">{item.description}</p>
+                      {item.assignedTo && (
                         <UserAvatar
-                          name={assignedTo.name}
-                          id={assignedTo.id}
+                          name={item.assignedTo.name}
+                          id={item.assignedTo.id}
                           size="xs"
                           showName
                           className="mt-1"
                         />
                       )}
-                      {prUrl && (
+                      {item.prUrl && (
                         <a
-                          href={prUrl}
+                          href={item.prUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-1 inline-flex items-center gap-1 text-sm text-brand-600 hover:underline"
+                          className="mt-1 inline-flex items-center gap-1 text-sm text-brand-600 hover:underline dark:text-brand-400"
                         >
                           <GitPullRequest className="h-3 w-3" />
                           Ver Pull Request
@@ -129,7 +96,7 @@ export default function RequestTimeline({ events }: RequestTimelineProps) {
                       )}
                     </div>
                     <div className="whitespace-nowrap text-right text-xs text-gray-500 dark:text-gray-400">
-                      {formatDate(event.createdAt)}
+                      {item.formattedDate}
                     </div>
                   </div>
                 </div>

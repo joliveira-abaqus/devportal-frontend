@@ -1,15 +1,14 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { FileText } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import ErrorAlert from '@/components/ui/ErrorAlert';
 import Input from '@/components/ui/Input';
-import { getApiErrorMessage, register as registerUser } from '@/lib/api-client';
+import { useRegister } from '@/hooks/useAuth';
 
 const registerSchema = z
   .object({
@@ -25,10 +24,8 @@ const registerSchema = z
 
 type RegisterFormData = z.infer<typeof registerSchema>;
 
-export default function RegisterPage() {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+export default function RegisterPage(): React.ReactElement {
+  const { register: registerUser, isLoading, error } = useRegister();
 
   const {
     register,
@@ -39,22 +36,11 @@ export default function RegisterPage() {
   });
 
   const onSubmit = async (data: RegisterFormData): Promise<void> => {
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      await registerUser({
-        name: data.name,
-        email: data.email,
-        password: data.password,
-      });
-
-      router.push('/login?registered=true');
-    } catch (err: unknown) {
-      setError(getApiErrorMessage(err, 'Erro ao criar conta. Tente novamente.'));
-    } finally {
-      setIsLoading(false);
-    }
+    await registerUser({
+      name: data.name,
+      email: data.email,
+      password: data.password,
+    });
   };
 
   return (
@@ -68,11 +54,7 @@ export default function RegisterPage() {
 
         <div className="rounded-lg bg-white p-8 shadow-sm dark:bg-gray-800">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-            {error && (
-              <div className="rounded-md bg-red-50 p-3 dark:bg-red-900/30">
-                <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
-              </div>
-            )}
+            {error && <ErrorAlert message={error} />}
 
             <Input
               id="name"

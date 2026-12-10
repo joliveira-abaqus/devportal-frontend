@@ -1,21 +1,22 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { fetchRequests as fetchRequestsApi, getApiErrorMessage } from '@/lib/api-client';
-import type { ListRequestsQuery, Request } from '@/types';
+import { api, getApiErrorMessage } from '@/lib/api-client';
+import type { ListRequestsQuery, RequestDTO } from '@/types';
 
-type UseRequestsOptions = ListRequestsQuery;
+export type UseRequestsOptions = ListRequestsQuery;
 
-interface UseRequestsReturn {
-  requests: Request[];
+export interface UseRequestsReturn {
+  requests: RequestDTO[];
   nextCursor: string | null;
   isLoading: boolean;
   error: string | null;
   refetch: () => Promise<void>;
 }
 
+/** Lista solicitações da API com filtros opcionais e paginação por cursor */
 export function useRequests(options: UseRequestsOptions = {}): UseRequestsReturn {
-  const [requests, setRequests] = useState<Request[]>([]);
+  const [requests, setRequests] = useState<RequestDTO[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +26,7 @@ export function useRequests(options: UseRequestsOptions = {}): UseRequestsReturn
     setError(null);
 
     try {
-      const result = await fetchRequestsApi({
+      const result = await api.requests.list({
         status: options.status,
         type: options.type,
         assignee: options.assignee,
