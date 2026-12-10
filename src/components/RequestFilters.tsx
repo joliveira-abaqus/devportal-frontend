@@ -2,27 +2,23 @@
 
 import { Filter } from 'lucide-react';
 import Select from '@/components/ui/Select';
-import type { Request, RequestStatus, RequestType } from '@/types';
+import {
+  applyRequestFilters,
+  type RequestFilterValues,
+} from '@/hooks/useRequestFilters';
+import type { RequestStatus, RequestType } from '@/types';
 
-export interface RequestFilterValues {
-  status: RequestStatus | '';
-  type: RequestType | '';
-}
+export { applyRequestFilters, type RequestFilterValues };
 
-interface RequestFiltersProps {
+export interface RequestFiltersProps {
   value: RequestFilterValues;
   onChange: (value: RequestFilterValues) => void;
 }
 
-export function applyRequestFilters(requests: Request[], filters: RequestFilterValues): Request[] {
-  return requests.filter(
-    (request) =>
-      (!filters.status || request.status === filters.status) &&
-      (!filters.type || request.type === filters.type),
-  );
-}
-
-export default function RequestFilters({ value, onChange }: RequestFiltersProps) {
+export default function RequestFilters({
+  value,
+  onChange,
+}: RequestFiltersProps): React.ReactElement {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Filter className="h-4 w-4 text-gray-400" aria-hidden="true" />

@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import EmptyState from '@/components/ui/EmptyState';
 import StatusBadge from '@/components/StatusBadge';
 import UserAvatar from '@/components/UserAvatar';
-import type { Request } from '@/types';
+import type { RequestDTO } from '@/types';
 import { formatRelativeDate, requestTypeLabels } from '@/lib/utils';
 
-interface RequestTableProps {
-  requests: Request[];
+export interface RequestTableProps {
+  requests: RequestDTO[];
   emptyMessage?: string;
   ariaLabel?: string;
 }
@@ -17,27 +18,40 @@ export default function RequestTable({
   requests,
   emptyMessage = 'Nenhuma solicitação encontrada.',
   ariaLabel,
-}: RequestTableProps) {
+}: RequestTableProps): React.ReactElement {
   if (requests.length === 0) {
-    return (
-      <div className="rounded-md border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400">
-        {emptyMessage}
-      </div>
-    );
+    return <EmptyState message={emptyMessage} />;
   }
 
   return (
     <div className="overflow-x-auto rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-      <table className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700" aria-label={ariaLabel}>
+      <table
+        className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700"
+        aria-label={ariaLabel}
+      >
         <thead className="bg-gray-50 dark:bg-gray-900/40">
           <tr className="text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-            <th scope="col" className="px-3 py-2">ID</th>
-            <th scope="col" className="px-3 py-2">Título</th>
-            <th scope="col" className="px-3 py-2">Tipo</th>
-            <th scope="col" className="px-3 py-2">Status</th>
-            <th scope="col" className="px-3 py-2">Solicitante</th>
-            <th scope="col" className="px-3 py-2">Responsável</th>
-            <th scope="col" className="px-3 py-2 text-right">Criada</th>
+            <th scope="col" className="px-3 py-2">
+              ID
+            </th>
+            <th scope="col" className="px-3 py-2">
+              Título
+            </th>
+            <th scope="col" className="px-3 py-2">
+              Tipo
+            </th>
+            <th scope="col" className="px-3 py-2">
+              Status
+            </th>
+            <th scope="col" className="px-3 py-2">
+              Solicitante
+            </th>
+            <th scope="col" className="px-3 py-2">
+              Responsável
+            </th>
+            <th scope="col" className="px-3 py-2 text-right">
+              Criada
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
@@ -55,7 +69,7 @@ export default function RequestTable({
                 </Link>
               </td>
               <td className="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-300">
-                {requestTypeLabels[request.type]}
+                {requestTypeLabels[request.type] ?? request.type}
               </td>
               <td className="whitespace-nowrap px-3 py-2">
                 <StatusBadge status={request.status} />
@@ -69,7 +83,12 @@ export default function RequestTable({
               </td>
               <td className="whitespace-nowrap px-3 py-2">
                 {request.assignee ? (
-                  <UserAvatar name={request.assignee.name} id={request.assignee.id} size="xs" showName />
+                  <UserAvatar
+                    name={request.assignee.name}
+                    id={request.assignee.id}
+                    size="xs"
+                    showName
+                  />
                 ) : (
                   <span className="text-xs italic text-gray-400">Não delegada</span>
                 )}

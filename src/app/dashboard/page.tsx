@@ -1,17 +1,16 @@
 'use client';
 
-import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Clock, Loader, PlusCircle, Share2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import EmptyState from '@/components/ui/EmptyState';
+import ErrorAlert from '@/components/ui/ErrorAlert';
+import LoadingState from '@/components/ui/LoadingState';
 import RequestCard from '@/components/RequestCard';
 import RequestTable from '@/components/RequestTable';
-import RequestFilters, {
-  applyRequestFilters,
-  type RequestFilterValues,
-} from '@/components/RequestFilters';
-import { useRequests } from '@/hooks/useRequests';
-import type { Request } from '@/types';
+import RequestFilters from '@/components/RequestFilters';
+import { useDashboardData } from '@/hooks/useDashboardData';
+import { useRequestFilters } from '@/hooks/useRequestFilters';
 
 const ASSIGNED_PREVIEW_LIMIT = 6;
 
@@ -23,7 +22,13 @@ interface SummaryCardProps {
   testId: string;
 }
 
-function SummaryCard({ label, value, icon: Icon, accent, testId }: SummaryCardProps) {
+function SummaryCard({
+  label,
+  value,
+  icon: Icon,
+  accent,
+  testId,
+}: SummaryCardProps): React.ReactElement {
   return (
     <div
       className="flex items-center justify-between rounded-md border border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800"
@@ -44,17 +49,14 @@ function SummaryCard({ label, value, icon: Icon, accent, testId }: SummaryCardPr
   );
 }
 
-function SectionHeader({
-  id,
-  title,
-  count,
-  href,
-}: {
+interface SectionHeaderProps {
   id: string;
   title: string;
   count: number;
   href: string;
-}) {
+}
+
+function SectionHeader({ id, title, count, href }: SectionHeaderProps): React.ReactElement {
   return (
     <div className="mb-3 flex items-center justify-between">
       <h2
@@ -76,28 +78,9 @@ function SectionHeader({
   );
 }
 
-export default function DashboardPage() {
-  const [filters, setFilters] = useState<RequestFilterValues>({ status: '', type: '' });
-
-  const assigned = useRequests({ assignee: 'me', limit: 100 });
-  const mine = useRequests({ author: 'me', limit: 100 });
-
-  const summary = useMemo(() => {
-    const byId = new Map<string, Request>();
-    [...mine.requests, ...assigned.requests].forEach((r) => byId.set(r.id, r));
-    const all = Array.from(byId.values());
-    return {
-      pending: all.filter((r) => r.status === 'pending').length,
-      inProgress: all.filter((r) => r.status === 'in_progress' || r.status === 'review').length,
-      done: all.filter((r) => r.status === 'done').length,
-      delegatedByMe: mine.requests.filter((r) => r.assigneeId && r.assigneeId !== r.authorId)
-        .length,
-    };
-  }, [mine.requests, assigned.requests]);
-
-  const isLoading = assigned.isLoading || mine.isLoading;
-  const error = assigned.error || mine.error;
-  const filteredMine = applyRequestFilters(mine.requests, filters);
+export default function DashboardPage(): React.ReactElement {
+  const { assignedRequests, myRequests, summary, isLoading, error, refetch } = useDashboardData();
+  const { filters, setFilters, filteredRequests: filteredMine } = useRequestFilters(myRequests);
 
   return (
     <div className="space-y-6">
@@ -147,32 +130,22 @@ export default function DashboardPage() {
         />
       </div>
 
-      {error && (
-        <div className="rounded-md bg-red-50 p-4 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-400">
-          {error}
-        </div>
-      )}
+      {error && <ErrorAlert message={error} onRetry={refetch} />}
 
       <section aria-labelledby="assigned-heading" data-testid="section-assigned">
         <SectionHeader
           id="assigned-heading"
           title="Delegadas para mim"
-          count={assigned.requests.length}
+          count={assignedRequests.length}
           href="/dashboard/assigned"
         />
         {isLoading ? (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-36 animate-pulse rounded-md bg-white dark:bg-gray-800" />
-            ))}
-          </div>
-        ) : assigned.requests.length === 0 ? (
-          <div className="rounded-md border border-dashed border-gray-300 bg-white px-4 py-6 text-center text-sm text-gray-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400">
-            Nenhuma solicitação delegada para você.
-          </div>
+          <LoadingState variant="cards" label="Carregando solicitações delegadas..." />
+        ) : assignedRequests.length === 0 ? (
+          <EmptyState message="Nenhuma solicitação delegada para você." className="py-6" />
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {assigned.requests.slice(0, ASSIGNED_PREVIEW_LIMIT).map((request) => (
+            {assignedRequests.slice(0, ASSIGNED_PREVIEW_LIMIT).map((request) => (
               <RequestCard key={request.id} request={request} />
             ))}
           </div>
@@ -183,14 +156,14 @@ export default function DashboardPage() {
         <SectionHeader
           id="mine-heading"
           title="Minhas Solicitações"
-          count={mine.requests.length}
+          count={myRequests.length}
           href="/dashboard/mine"
         />
         <div className="mb-3">
           <RequestFilters value={filters} onChange={setFilters} />
         </div>
         {isLoading ? (
-          <div className="h-48 animate-pulse rounded-md bg-white dark:bg-gray-800" />
+          <LoadingState variant="table" label="Carregando minhas solicitações..." />
         ) : (
           <RequestTable
             requests={filteredMine}

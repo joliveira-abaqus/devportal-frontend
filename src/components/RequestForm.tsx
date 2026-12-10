@@ -1,71 +1,28 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import Button from '@/components/ui/Button';
+import ErrorAlert from '@/components/ui/ErrorAlert';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import AssigneeSelect from '@/components/AssigneeSelect';
-import { createRequest, getApiErrorMessage } from '@/lib/api-client';
-import { useUsers } from '@/hooks/useUsers';
-import { useState } from 'react';
+import { useRequestForm } from '@/hooks/useRequestForm';
 
-const requestSchema = z.object({
-  title: z.string().min(3, 'Título deve ter pelo menos 3 caracteres'),
-  description: z.string().min(10, 'Descrição deve ter pelo menos 10 caracteres'),
-  type: z.enum(['bug_fix', 'feature', 'migration']),
-  assigneeId: z.string().optional(),
-});
-
-type RequestFormData = z.infer<typeof requestSchema>;
-
-export default function RequestForm() {
-  const router = useRouter();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const { users, isLoading: isLoadingUsers, error: usersError } = useUsers();
-
+export default function RequestForm(): React.ReactElement {
   const {
     register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<RequestFormData>({
-    resolver: zodResolver(requestSchema),
-    defaultValues: {
-      type: 'feature',
-      assigneeId: '',
-    },
-  });
-
-  const onSubmit = async (data: RequestFormData): Promise<void> => {
-    setIsSubmitting(true);
-    setSubmitError(null);
-
-    try {
-      const created = await createRequest({
-        title: data.title,
-        description: data.description,
-        type: data.type,
-        ...(data.assigneeId ? { assigneeId: data.assigneeId } : {}),
-      });
-
-      router.push(`/requests/${created.id}`);
-    } catch (err: unknown) {
-      setSubmitError(getApiErrorMessage(err, 'Erro ao criar solicitação. Tente novamente.'));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+    errors,
+    onSubmit,
+    onCancel,
+    isSubmitting,
+    submitError,
+    users,
+    isLoadingUsers,
+    usersError,
+  } = useRequestForm();
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      {submitError && (
-        <div className="rounded-md bg-red-50 p-4 dark:bg-red-900/30">
-          <p className="text-sm text-red-700 dark:text-red-400">{submitError}</p>
-        </div>
-      )}
+    <form onSubmit={onSubmit} className="space-y-6">
+      {submitError && <ErrorAlert message={submitError} />}
 
       <Input
         id="title"
@@ -76,7 +33,10 @@ export default function RequestForm() {
       />
 
       <div className="w-full">
-        <label htmlFor="description" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label
+          htmlFor="description"
+          className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+        >
           Descrição
         </label>
         <textarea
@@ -87,7 +47,9 @@ export default function RequestForm() {
           {...register('description')}
         />
         {errors.description?.message && (
-          <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.description.message}</p>
+          <p className="mt-1 text-sm text-red-600 dark:text-red-400">
+            {errors.description.message}
+          </p>
         )}
       </div>
 
@@ -113,7 +75,7 @@ export default function RequestForm() {
       />
 
       <div className="flex justify-end gap-3">
-        <Button type="button" variant="outline" onClick={() => router.back()}>
+        <Button type="button" variant="outline" onClick={onCancel}>
           Cancelar
         </Button>
         <Button type="submit" isLoading={isSubmitting}>
