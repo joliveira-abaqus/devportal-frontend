@@ -4,31 +4,49 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint-test-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+    name: Lint, testes unitários e build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
 
-      - uses: actions/setup-node@v4
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: 'npm'
 
-      - run: npm ci
+      - name: Instalar dependências
+        run: npm ci
 
-      - run: npm run lint
+      - name: Verificar lint
+        run: npm run lint
 
-      - run: npm run test
+      - name: Executar testes unitários
+        run: npm test
 
-      - run: npm run build
+      - name: Gerar build de produção
+        run: npm run build
 
   e2e:
-    # Playwright ainda não suporta chromium no ubuntu-26.04 (atual ubuntu-latest)
+    name: Testes E2E (Playwright)
+    # Fixado em ubuntu-24.04 pois ubuntu-latest (26.04) quebra npx playwright install --with-deps
     runs-on: ubuntu-24.04
     needs: lint-test-build
+    timeout-minutes: 20
+
     services:
       postgres:
         image: postgres:16-alpine
@@ -37,31 +55,49 @@ jobs:
           POSTGRES_PASSWORD: devportal
           POSTGRES_DB: devportal_test
         ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
       redis:
         image: redis:7-alpine
         ports: ['6379:6379']
-    steps:
-      - uses: actions/checkout@v4
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
-      - uses: actions/setup-node@v4
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: 'npm'
 
-      - run: npm ci
+      - name: Instalar dependências
+        run: npm ci
 
-      - run: npx playwright install --with-deps
+      - name: Instalar navegador Chromium do Playwright
+        run: npx playwright install --with-deps chromium
 
-      - run: npm run build
+      - name: Gerar build de produção
+        run: npm run build
 
-      - run: npm run test:e2e
+      - name: Executar suíte E2E Playwright
+        run: npm run test:e2e
         continue-on-error: true
         env:
           NEXTAUTH_SECRET: ci-test-secret
           NEXTAUTH_URL: http://localhost:3000
           NEXT_PUBLIC_API_URL: http://localhost:3001
 
-      - uses: actions/upload-artifact@v4
+      - name: Publicar relatório Playwright
+        uses: actions/upload-artifact@v4
         if: always()
         with:
           name: playwright-report
